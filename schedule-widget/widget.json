@@ -1,12 +1,12 @@
 {
- "skill": "070e2f67.7723ced4",
+ "skill": "070e2f67.961c61d9",
  "harness": "1.1",
  "name": "Up Next",
- "prompt": "A widget for my iPhone Home Screen that shows today's schedule: my next meetings and events from Google Calendar, to help with work.",
+ "prompt": "A widget for my iPhone Home Screen that shows today's schedule from Google Calendar, to help with work. Show only today's meetings.",
  "look": {
   "level": 2,
   "style": "Departure board",
-  "idea": "What's next on my schedule, and when",
+  "idea": "Today's meetings: what's next, and when",
   "hero": "The next event as a board sign with an amber time tag",
   "archetype": "color-coded list",
   "palette": "deep navy, white ink, amber time tags",
