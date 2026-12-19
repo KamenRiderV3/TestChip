@@ -1,8 +1,8 @@
 {
- "skill": "070e2f67.2063ebe1",
+ "skill": "070e2f67.dd06bac7",
  "harness": "1.1",
  "name": "Up Next",
- "prompt": "A widget for my iPhone Home Screen that shows today's schedule from Google Calendar, to help with work. Show only today's meetings, and my flights too.",
+ "prompt": "A widget for my iPhone Home Screen that shows today's schedule from Google Calendar, to help with work. Show only today's meetings, and my flights too. Allow switching to the next day.",
  "look": {
   "level": 2,
   "style": "Departure board",
