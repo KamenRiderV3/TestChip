@@ -33,7 +33,7 @@ const CALL = /^https:\/\/(meet\.google\.com\/[a-z]+-[a-z]+-[a-z]+|zoom\.us\/j\/\
 // Meetings and events from mail (flights, bookings). No focus time, out of office or all-day events.
 const rowsOf = ({ data: d }) => { if (d && d.timeZone && d.events === undefined && !d.nextPageToken) return [];
   if (!d || !Array.isArray(d.events)) throw new Error("list_events gave another shape");
-  return d.events.filter(e => e && e.status !== "cancelled" && /^default$/i.test(e.eventType || "default") && !e.attendees?.some?.(p => p?.self && p.responseStatus === "declined"))
+  return d.events.filter(e => e && e.status !== "cancelled" && /^(default|from_gmail)$/i.test(e.eventType || "default") && !e.attendees?.some?.(p => p?.self && p.responseStatus === "declined"))
     .map(e => ({ title: String(e.summary || "Busy").slice(0, 120), place: String(e.location || "").slice(0, 80), a: Date.parse(e.start?.dateTime), b: Date.parse(e.end?.dateTime), join: safe(e.hangoutLink || e.conferenceUrl, CALL), open: safe(e.htmlLink, EVENT) }))
     .filter(e => e.b > e.a).sort((x, y) => x.a - y.a); };
 const pick = (list, now) => { const on = list.findLast(e => e.a <= now && e.b > now), next = list.find(e => e.a > now); return on && !(next && next.a - now <= TEN && now - on.a >= TEN) ? on : next; };
@@ -69,7 +69,7 @@ widget = {
   render(ctx) {
     const f = ctx.family, small = f === "small", v = view(ctx), { s, now, it, rows, hm, when, meta } = v;
     const again = side => round("arrow-clockwise", "Refresh", "refresh", {}, { frameAlign: side });
-    if (!it) { const [big, note] = s.more || (ctx.loadError && now - s.at > LATE) ? ["No meetings now", "Not loaded"] : !s.at ? ["Opening", "Today's meetings"] : ["All clear", "No more meetings today"];
+    if (!it) { const [big, note] = s.more || (ctx.loadError && now - s.at > LATE) ? ["No events now", "Not loaded"] : !s.at ? ["Opening", "Today's schedule"] : ["All clear", "Nothing more today"];
       return VStack({ ...base, align: "leading", spacing: 2 }, HStack({ align: "top", maxWidth: "infinity" }, Icon("airplane-takeoff", { font: 20, color: AMBER, width: 36, height: 36, background: well, cornerRadius: 12, label: "Schedule" }), Spacer(), small ? null : again("topTrailing")), Spacer(),
         second(note, 15, { lineLimit: 2 }), t(big, small ? 17 : 28, "bold", { lineLimit: 2 })); }
     const soon = it.a > now && it.a - now <= HOUR;
@@ -78,7 +78,7 @@ widget = {
       : second(meta(it), font, { ...P, lineLimit: 2, ...o });
     const go = (e, font, o) => { const url = e.join || e.open; return url ? Link(url, HStack({ background: ink, clip: "capsule", ...o }, t(e.join ? "Join" : "Open", font, "semibold", { color: ground, fixedSize: true }))) : null; };
     const head = word => Header({ height: 32, padding: { trailing: small ? 0 : 32 } }, t(word, small ? 15 : 17, "semibold", { ...LEFT, minScale: 0.8 }));
-    const total = count(rows.length, "meeting") + (s.more ? "+" : "");
+    const total = count(rows.length, "event") + (s.more ? "+" : "");
     if (small) return List({ ...base, id: "events", spacing: 0, padding: { horizontal: 4 } }, head(rows.length + (s.more ? "+" : "") + " today"),
       rows.map(e => VStack({ align: "leading", spacing: 4, height: ctx.height - 64, ...LEFT },
         tag(when(e), e === it), t(e.title, 15, "semibold", { ...P, lineLimit: 2 }), Spacer({ minLength: 0 }), e === it ? live(13) : second(meta(e), 13, { ...P, lineLimit: 2 }))));
@@ -99,8 +99,8 @@ widget = {
     const left = rows.filter(e => e.a > now).length, busy = rows.reduce((m, e) => m + (e.b - Math.max(e.a, now)), 0) / 60000, last = Math.max(...rows.map(e => e.b));
     const stat = (value, label) => VStack({ align: "leading", spacing: 6, maxWidth: "infinity", frameAlign: "leading" }, t(value, 15, "bold", { color: AMBER, monospacedDigit: true, ...P }), second(label, 13));
     const strip = VStack({ align: "leading", spacing: 8, height: 76, ...LEFT }, second("Rest of today", 15), HStack({ spacing: 8, ...LEFT },
-      stat(String(left), "To start"), stat(busy < 60 ? Math.round(busy) + " min" : (Math.round(busy / 6) / 10) + " h", "In meetings"), stat(hm(last), "Free from")));
-    const rest = rows.slice(1), later = rest.length ? "Later today · " + count(rest.length, "meeting") + (s.more ? "+" : "") : "Nothing else today";
+      stat(String(left), "To start"), stat(busy < 60 ? Math.round(busy) + " min" : (Math.round(busy / 6) / 10) + " h", "Busy"), stat(hm(last), "Free from")));
+    const rest = rows.slice(1), later = rest.length ? "Later today · " + count(rest.length, "event") + (s.more ? "+" : "") : "Nothing else today";
     if (f === "extraWide") return HStack({ ...base, align: "top", spacing: 32 }, VStack({ align: "leading", spacing: 16, maxWidth: "infinity", maxHeight: "infinity" }, sign, Spacer({ minLength: 0 }), strip),
       VStack({ maxWidth: "infinity", maxHeight: "infinity", margin: { top: -4 } }, listed(rest, later, Math.floor((ctx.height - 64) / 5))));
     return VStack({ ...base, align: "leading", spacing: 16 }, sign, listed(rest, later, 56), strip);
@@ -108,7 +108,7 @@ widget = {
   lockScreen: {
     circular: ctx => { const { it, when } = view(ctx); return VStack({ spacing: 0 }, Icon("calendar", { font: 15, label: "Next event" }), Text(it ? when(it) : "Free", { font: 13, weight: "semibold", lineLimit: 1, minScale: 0.6, ...P })); },
     rectangular: ctx => { const { it, when, meta } = view(ctx); return VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" },
-      Text(it ? "Next · " + when(it) : "Schedule", { font: 15, weight: "semibold", lineLimit: 1, ...P }), Text(it ? it.title : "No more meetings", { font: 15, lineLimit: 1, ...P }), it ? Text(meta(it), { font: 15, color: "secondary", lineLimit: 1, ...P }) : null); },
-    inline: ctx => { const { it, when } = view(ctx); return Text(it ? when(it) + " " + it.title   : "No more meetings", { lineLimit: 1, ...P }); },
+      Text(it ? "Next · " + when(it) : "Schedule", { font: 15, weight: "semibold", lineLimit: 1, ...P }), Text(it ? it.title : "Nothing more today", { font: 15, lineLimit: 1, ...P }), it ? Text(meta(it), { font: 15, color: "secondary", lineLimit: 1, ...P }) : null); },
+    inline: ctx => { const { it, when } = view(ctx); return Text(it ? when(it) + " " + it.title   : "Nothing more today", { lineLimit: 1, ...P }); },
   },
 };
